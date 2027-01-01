@@ -23,3 +23,11 @@ def test_mixtape_vars_win_over_platform_vars(tmp_path, monkeypatch):
 def test_no_config_runs_on_defaults(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     assert load_config(env={}).playlists == []
+
+
+def test_example_config_loads_with_full_description(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    example = Path(__file__).parent.parent / "config.example.yaml"
+    cfg = load_config(example, env={})
+    assert cfg.playlists[0].description.endswith("#mixes")

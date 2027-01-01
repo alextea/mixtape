@@ -8,7 +8,8 @@ database: ./data/mixtape.db
 playlists:
   - slug: mixes
     name: Mixes
-    description: DJ mixes and live sets shared in #mixes
+    # Quote text containing " #": otherwise YAML treats the rest of the line as a comment.
+    description: "DJ mixes and live sets shared in #mixes"
     channels: [C0123ABCD]
   # - slug: live-sets
   #   name: Live sets
