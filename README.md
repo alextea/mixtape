@@ -61,6 +61,31 @@ docker compose -f deploy/docker-compose.server.yml exec mixtape mixtape backfill
 
 Caddy gets a TLS certificate automatically.
 
+#### Or run the server on Railway
+
+Railway builds the `Dockerfile` and provides HTTPS and a domain, so you don't need Caddy. [`railway.json`](railway.json) sets the health check and keeps the service to one replica. One copy only, because SQLite and the Slack connection can't be shared.
+
+1. Create a project and service, then add a volume mounted at `/data` for the database:
+   ```sh
+   railway init --name mixtape
+   railway add --service mixtape
+   railway volume add --mount-path /data
+   railway domain
+   ```
+2. Set `RAILWAY_RUN_UID=0` so the app can write to the volume. Railway mounts it as root, and the image runs as a normal user.
+3. Set `SLACK_BOT_TOKEN`, `SLACK_APP_TOKEN`, `MIXTAPE_ACCESS_KEY` and `MIXTAPE_WORKER_TOKEN` as variables. The port and the base URL for feed links come from Railway automatically.
+4. Upload your config and deploy:
+   ```sh
+   scripts/push-railway-config.sh        # add --dry-run to preview
+   railway up --service mixtape
+   ```
+
+Railway has no config file mount, so the server reads the whole config from the `MIXTAPE_CONFIG_YAML` variable. **After editing `config.yaml`, for example to add channels, run `scripts/push-railway-config.sh` again.** It checks the config is valid and leaves out the parts Railway provides itself (the token placeholders, database path, worker settings, and web host, port and URL). Railway then redeploys, and the bot joins any new public channels. To collect a new channel's older messages, backfill just that channel:
+
+```sh
+railway ssh --service mixtape -- mixtape backfill --since 2024-01-01 --channel C0123ABCD
+```
+
 ### 4. Run the download worker (NAS), optional
 
 1. Set `download.enabled: true` in the server's `config.yaml` and restart the server. From then on, new items are queued. To queue everything collected before that, run `mixtape requeue`.
