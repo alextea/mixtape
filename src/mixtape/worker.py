@@ -7,6 +7,7 @@ requests to the server, so it needs no open ports.
 from __future__ import annotations
 
 import logging
+import os
 import re
 import time
 from pathlib import Path
@@ -46,7 +47,8 @@ def ytdlp_options(cfg: Config, item: dict[str, Any]) -> dict[str, Any]:
 
     opts: dict[str, Any] = {
         "format": d.format,
-        "outtmpl": d.filename_template,
+        # An empty template stops yt-dlp writing a set's own cover image into the library.
+        "outtmpl": {"default": d.filename_template, "pl_thumbnail": ""},
         "paths": paths,
         "download_archive": str(archive),
         "noplaylist": True,
@@ -64,19 +66,25 @@ def ytdlp_options(cfg: Config, item: dict[str, Any]) -> dict[str, Any]:
     return opts
 
 
-def download(cfg: Config, item: dict[str, Any]) -> str | None:
-    """Download one item. Returns the final file path (None if it was already in the archive)."""
+def download(cfg: Config, item: dict[str, Any]) -> list[str]:
+    """Download one item. Returns the final paths of the files written: one for a single mix,
+    one per track for a set or album, none if everything was already in the archive."""
     import yt_dlp
 
     with yt_dlp.YoutubeDL(ytdlp_options(cfg, item)) as ydl:
         ydl.add_post_processor(_tagger(item, cfg.download.album_tag), when="pre_process")
         info = ydl.extract_info(item["canonical_url"], download=True)
+    return downloaded_files(info)
+
+
+def downloaded_files(info: dict[str, Any] | None) -> list[str]:
+    """Final file paths from a yt-dlp result, including each entry of a playlist (a set or album)."""
     if not info:
-        return None
-    downloads = info.get("requested_downloads") or []
-    if downloads and downloads[-1].get("filepath"):
-        return downloads[-1]["filepath"]
-    return info.get("filepath")
+        return []
+    if info.get("_type") == "playlist":
+        return [path for entry in info.get("entries") or [] for path in downloaded_files(entry)]
+    paths = [d["filepath"] for d in info.get("requested_downloads") or [] if d.get("filepath")]
+    return paths[-1:] or ([info["filepath"]] if info.get("filepath") else [])
 
 
 def mix_tags(info: dict[str, Any], item: dict[str, Any], album_tag: str = "title") -> dict[str, str]:
@@ -175,14 +183,21 @@ def run_worker(cfg: Config, once: bool = False) -> None:
         label = item.get("title") or item["canonical_url"]
         log.info("downloading %s", label)
         try:
-            path = download(cfg, item)
+            paths = download(cfg, item)
         except Exception as exc:
             message = str(exc).strip().splitlines()[0] if str(exc).strip() else type(exc).__name__
             log.warning("failed %s: %s", label, message)
             _report(client, item["id"], success=False, error=message[:1000])
         else:
-            log.info("saved %s", path or "(already in archive)")
-            _report(client, item["id"], success=True, file_path=path)
+            if not paths:
+                log.info("nothing new to save for %s: already downloaded", label)
+            elif len(paths) == 1:
+                log.info("saved %s", paths[0])
+            else:
+                log.info("saved %d files from %s, in %s", len(paths), label, os.path.dirname(paths[0]))
+            # For a set, record its folder: that's where all of its files are.
+            reported = paths[0] if len(paths) == 1 else (os.path.dirname(paths[0]) if paths else None)
+            _report(client, item["id"], success=True, file_path=reported)
 
 
 def _report(client: WorkerClient, item_id: int, **kwargs: Any) -> None:

@@ -43,3 +43,21 @@ def test_temp_dir_goes_to_ytdlp_paths(tmp_path):
     assert paths == {"home": str(tmp_path / "lib"), "temp": str(tmp_path / "tmp")}
     cfg.download.temp_dir = None
     assert "temp" not in ytdlp_options(cfg, {"canonical_url": "x"})["paths"]
+
+
+def test_downloaded_files_single_set_and_archived():
+    from mixtape.worker import downloaded_files
+
+    single = {"requested_downloads": [{"filepath": "/m/A/mix.m4a"}]}
+    assert downloaded_files(single) == ["/m/A/mix.m4a"]
+    a_set = {"_type": "playlist", "entries": [single, {"requested_downloads": [{"filepath": "/m/A/two.m4a"}]}, None, {}]}
+    assert downloaded_files(a_set) == ["/m/A/mix.m4a", "/m/A/two.m4a"]
+    assert downloaded_files({"id": "x"}) == [] and downloaded_files(None) == []
+
+
+def test_set_cover_image_is_not_written(tmp_path):
+    from mixtape.config import Config
+    from mixtape.worker import ytdlp_options
+
+    opts = ytdlp_options(Config.model_validate({"download": {"output_dir": str(tmp_path)}}), {"canonical_url": "x"})
+    assert opts["outtmpl"]["pl_thumbnail"] == "" and opts["writethumbnail"] is True
