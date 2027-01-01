@@ -1,0 +1,65 @@
+# Mixtape configuration. Copy to config.yaml and edit.
+# Secrets are best given as env vars (see .env.example); env vars override this file.
+
+database: ./data/mixtape.db
+
+# One or more playlists. Each collects links from one or more Slack channels.
+# Find a channel's ID in Slack: open the channel → click its name → the ID is at the bottom (C0123ABCD).
+playlists:
+  - slug: mixes
+    name: Mixes
+    description: DJ mixes and live sets shared in #mixes
+    channels: [C0123ABCD]
+  # - slug: live-sets
+  #   name: Live sets
+  #   channels: [C0456EFGH, C0789IJKL]
+
+# Ignore links shorter than this (e.g. single tracks). 0 = keep everything.
+# Links whose length can't be looked up are always kept.
+min_duration_minutes: 0
+
+slack:
+  # bot_token: xoxb-...     # or SLACK_BOT_TOKEN
+  # app_token: xapp-...     # or SLACK_APP_TOKEN
+  react_emoji: headphones   # set to null to stay quiet
+  include_bot_messages: false
+  auto_join_public_channels: true
+
+sources:
+  # Which sites count as mix links. A domain also matches its subdomains.
+  domains:
+    youtube.com: youtube
+    youtu.be: youtube
+    soundcloud.com: soundcloud
+    mixcloud.com: mixcloud
+    hearthis.at: hearthis
+    bandcamp.com: bandcamp
+    nts.live: nts
+    vimeo.com: vimeo
+  # Also accept any other site yt-dlp has a dedicated extractor for.
+  any_ytdlp_supported: false
+
+web:
+  host: 0.0.0.0
+  port: 8080
+  base_url: https://mixtape.example.com   # or MIXTAPE_BASE_URL; used in feed links
+  title: Mixtape
+  # Protect the pages (recommended: the links come from a private group).
+  # username: mixtape        # or MIXTAPE_WEB_USERNAME
+  # password: change-me      # or MIXTAPE_WEB_PASSWORD
+  # access_key: ...          # or MIXTAPE_ACCESS_KEY; lets ?key=... in, e.g. for feed readers
+
+download:
+  enabled: false                 # queue new items for the download worker
+  output_dir: /mixes             # on the worker's machine; may contain {playlist}
+  format: "bestaudio[ext=m4a]/bestaudio/best"
+  audio_codec: m4a               # m4a, mp3, opus, flac, or best (keep the original)
+  filename_template: "%(uploader)s - %(title)s [%(id)s].%(ext)s"
+  # cookies_file: /config/cookies.txt   # helps when YouTube asks to "confirm you're not a bot"
+  lease_minutes: 180
+  max_attempts: 5
+
+worker:
+  server_url: https://mixtape.example.com   # or MIXTAPE_SERVER_URL
+  # token: ...                               # or MIXTAPE_WORKER_TOKEN (server and worker must match)
+  poll_seconds: 60
