@@ -16,9 +16,13 @@ playlists:
   #   channels: [C0456EFGH, C0789IJKL]
   #   download: false   # never download this playlist, even when download.enabled is true
   #                     # (download: true downloads it even when download.enabled is false)
+  # - slug: tracks
+  #   name: Tracks
+  #   channels: [C0AAABBBB]
+  #   min_duration_minutes: 0   # accept single tracks here, whatever the top-level setting
 
 # Ignore links shorter than this (e.g. single tracks). 0 = keep everything.
-# Links whose length can't be looked up are always kept.
+# Links whose length can't be looked up are always kept. A playlist can set its own.
 min_duration_minutes: 0
 
 slack:

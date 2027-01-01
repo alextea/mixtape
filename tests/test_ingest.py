@@ -119,3 +119,19 @@ def test_short_link_resolved_by_redirect_dedupes_with_full_link(cfg, db, slack):
     [item] = db.list_items("mixes")
     assert item["canonical_url"] == "https://soundcloud.com/artist/real-mix"
     assert len(item["shares"]) == 2 and len(meta.calls) == 1
+
+
+def test_minimum_length_can_differ_per_playlist(db, slack):
+    from mixtape.config import Config
+
+    cfg = Config.model_validate({
+        "database": ":memory:",
+        "min_duration_minutes": 20,
+        "playlists": [{"slug": "mixes", "name": "Mixes", "channels": ["C1"]},
+                      {"slug": "tracks", "name": "Tracks", "channels": ["C1"], "min_duration_minutes": 0}],
+    })
+    track = "https://soundcloud.com/a/track"
+    Ingestor(cfg, db, slack, fake_meta({track: 320})).handle_event(msg("1.1", "U1", f"<{track}>"))
+    assert db.list_items("mixes") == []  # the top-level 20 minutes applies
+    assert [i["canonical_url"] for i in db.list_items("tracks")] == [track]
+    assert cfg.min_duration_for("mixes") == 20 and cfg.min_duration_for("tracks") == 0

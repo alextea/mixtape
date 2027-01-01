@@ -104,10 +104,13 @@ class Ingestor:
                     canonical = resolved
                     if canonical in seen_canonicals:
                         continue
-                if not self._long_enough(meta):
-                    log.info("skipping %s: shorter than min_duration_minutes", canonical)
-                    # Still record the share where the item already exists, but don't add it anywhere new.
-                    targets = [p for p in playlists if self.db.find_item(p.slug, canonical) is not None]
+                # Still record the share where the item already exists; add it anywhere new only if long enough.
+                targets = [
+                    p for p in playlists
+                    if self._long_enough(meta, p.slug) or self.db.find_item(p.slug, canonical) is not None
+                ]
+                for p in [p for p in playlists if p not in targets]:
+                    log.info("skipping %s for %s: shorter than min_duration_minutes", canonical, p.slug)
             seen_canonicals.add(canonical)
             for playlist in targets:
                 item, item_created, share_created = self.db.add_item(
@@ -142,8 +145,8 @@ class Ingestor:
 
     # -- helpers ----------------------------------------------------------
 
-    def _long_enough(self, meta: dict[str, Any]) -> bool:
-        minimum = self.cfg.min_duration_minutes
+    def _long_enough(self, meta: dict[str, Any], slug: str) -> bool:
+        minimum = self.cfg.min_duration_for(slug)
         duration = meta.get("duration")
         return not minimum or duration is None or duration >= minimum * 60
 

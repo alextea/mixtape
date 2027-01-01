@@ -19,6 +19,8 @@ class Playlist(BaseModel):
     channels: list[str] = Field(default_factory=list)  # Slack channel IDs, e.g. C0123ABCD
     # Download this playlist's mixes? Unset: follow download.enabled.
     download: bool | None = None
+    # Skip links shorter than this. Unset: follow the top-level min_duration_minutes.
+    min_duration_minutes: float | None = None
 
     @field_validator("slug")
     @classmethod
@@ -100,6 +102,13 @@ class Config(BaseModel):
         if playlist is None:
             return False
         return self.download.enabled if playlist.download is None else playlist.download
+
+    def min_duration_for(self, slug: str) -> float:
+        """Shortest link, in minutes, that a playlist accepts (0: any length)."""
+        playlist = self.playlist(slug)
+        if playlist is None or playlist.min_duration_minutes is None:
+            return self.min_duration_minutes
+        return playlist.min_duration_minutes
 
     @property
     def download_playlists(self) -> list[str]:
