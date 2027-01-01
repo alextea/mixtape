@@ -296,32 +296,51 @@ class Database:
             c.execute("DELETE FROM items WHERE id = ?", (item_id,))
             return other["id"]
 
-    def requeue_downloads(self, statuses: tuple[str, ...] = ("none", "failed"), playlist_slug: str | None = None) -> int:
+    def requeue_downloads(
+        self, statuses: tuple[str, ...] = ("none", "failed"), playlist_slugs: list[str] | None = None
+    ) -> int:
         placeholders = ",".join("?" for _ in statuses)
         sql = (
             f"UPDATE items SET download_status = 'pending', attempts = 0, next_attempt_at = 0, error = NULL"
             f" WHERE download_status IN ({placeholders})"
         )
         args: list[Any] = list(statuses)
-        if playlist_slug:
-            sql += " AND playlist_slug = ?"
-            args.append(playlist_slug)
+        if playlist_slugs is not None:
+            if not playlist_slugs:
+                return 0
+            sql += f" AND playlist_slug IN ({','.join('?' for _ in playlist_slugs)})"
+            args += playlist_slugs
         with self._lock:
             return self._conn.execute(sql, args).rowcount
 
     # -- download queue ----------------------------------------------------
 
-    def claim_download(self, worker_id: str, lease_seconds: float, now: float | None = None) -> dict[str, Any] | None:
-        """Lease the oldest download that is pending, or whose previous lease has expired."""
+    def claim_download(
+        self,
+        worker_id: str,
+        lease_seconds: float,
+        now: float | None = None,
+        playlist_slugs: list[str] | None = None,
+    ) -> dict[str, Any] | None:
+        """Lease the oldest download that is pending, or whose previous lease has expired.
+
+        playlist_slugs limits claims to those playlists (None: any playlist), so items queued
+        before a playlist's downloads were switched off are left alone.
+        """
         now = time.time() if now is None else now
+        if playlist_slugs is not None and not playlist_slugs:
+            return None
+        sql = (
+            "SELECT id FROM items WHERE"
+            " ((download_status = 'pending' AND next_attempt_at <= ?)"
+            " OR (download_status = 'claimed' AND lease_expires < ?))"
+        )
+        args: list[Any] = [now, now]
+        if playlist_slugs is not None:
+            sql += f" AND playlist_slug IN ({','.join('?' for _ in playlist_slugs)})"
+            args += playlist_slugs
         with self._tx() as c:
-            row = c.execute(
-                "SELECT id FROM items WHERE"
-                " (download_status = 'pending' AND next_attempt_at <= ?)"
-                " OR (download_status = 'claimed' AND lease_expires < ?)"
-                " ORDER BY posted_at ASC, id ASC LIMIT 1",
-                (now, now),
-            ).fetchone()
+            row = c.execute(sql + " ORDER BY posted_at ASC, id ASC LIMIT 1", args).fetchone()
             if not row:
                 return None
             c.execute(

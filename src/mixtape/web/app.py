@@ -196,7 +196,7 @@ def create_app(cfg: Config, db: Database) -> FastAPI:
 
     @app.post("/api/worker/claim", dependencies=[Depends(worker_auth)])
     def worker_claim(body: ClaimRequest) -> Response:
-        item = db.claim_download(body.worker_id, cfg.download.lease_minutes * 60)
+        item = db.claim_download(body.worker_id, cfg.download.lease_minutes * 60, playlist_slugs=cfg.download_playlists)
         if not item:
             return Response(status_code=204)
         playlist = cfg.playlist(item["playlist_slug"])

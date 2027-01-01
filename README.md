@@ -89,6 +89,8 @@ railway ssh --service mixtape -- mixtape backfill --since 2024-01-01 --channel C
 ### 4. Run the download worker (NAS), optional
 
 1. Set `download.enabled: true` in the server's `config.yaml` and restart the server. From then on, new items are queued. To queue everything collected before that, run `mixtape requeue`.
+   - A playlist's own `download` setting overrides the global one. `download: false` keeps a playlist out of downloads, for example links to releases for sale or live streams. `download: true` downloads just that playlist while `download.enabled` stays off.
+   - The server only gives the worker mixes from playlists that download, and `requeue` skips the others. So switching a playlist off stops its downloads even if some were already queued.
 2. On the NAS, copy the repo and a `.env` with these settings:
    - `MIXTAPE_SERVER_URL`
    - `MIXTAPE_WORKER_TOKEN`, the same value as on the server

@@ -17,6 +17,8 @@ class Playlist(BaseModel):
     name: str
     description: str = ""
     channels: list[str] = Field(default_factory=list)  # Slack channel IDs, e.g. C0123ABCD
+    # Download this playlist's mixes? Unset: follow download.enabled.
+    download: bool | None = None
 
     @field_validator("slug")
     @classmethod
@@ -85,6 +87,17 @@ class Config(BaseModel):
 
     def playlist(self, slug: str) -> Playlist | None:
         return next((p for p in self.playlists if p.slug == slug), None)
+
+    def downloads_enabled(self, slug: str) -> bool:
+        playlist = self.playlist(slug)
+        if playlist is None:
+            return False
+        return self.download.enabled if playlist.download is None else playlist.download
+
+    @property
+    def download_playlists(self) -> list[str]:
+        """Slugs of the playlists whose mixes are downloaded."""
+        return [p.slug for p in self.playlists if self.downloads_enabled(p.slug)]
 
     @property
     def watched_channels(self) -> set[str]:

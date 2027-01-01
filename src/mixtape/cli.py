@@ -35,7 +35,7 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser("requeue", help="queue items for download (e.g. after enabling downloads)")
     p.add_argument("--failed-only", action="store_true")
-    p.add_argument("--playlist", help="only this playlist slug")
+    p.add_argument("--playlist", help="only this playlist slug (default: every playlist that downloads)")
 
     sub.add_parser("token", help="print a random token for MIXTAPE_WORKER_TOKEN / MIXTAPE_ACCESS_KEY")
 
@@ -103,8 +103,20 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "requeue":
         statuses = ("failed",) if args.failed_only else ("none", "failed")
-        n = db.requeue_downloads(statuses, args.playlist)
-        print(f"queued {n} item(s) for download")
+        slugs = cfg.download_playlists
+        if args.playlist:
+            if cfg.playlist(args.playlist) is None:
+                print(f"no playlist called {args.playlist!r}", file=sys.stderr)
+                return 1
+            if args.playlist not in slugs:
+                print(f"downloads are off for {args.playlist!r}: set download: true on it first", file=sys.stderr)
+                return 1
+            slugs = [args.playlist]
+        if not slugs:
+            print("no playlist has downloads switched on", file=sys.stderr)
+            return 1
+        n = db.requeue_downloads(statuses, slugs)
+        print(f"queued {n} item(s) for download from {', '.join(slugs)}")
         return 0
 
     return 1

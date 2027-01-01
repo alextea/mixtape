@@ -62,6 +62,7 @@ def test_success_marks_done(db):
 
 
 def test_worker_api_requires_token_and_round_trips(cfg, db):
+    cfg.download.enabled = True
     item = add(db, "https://soundcloud.com/a/b", 100.0)
     client = TestClient(create_app(cfg, db))
     assert client.post("/api/worker/claim", json={}).status_code == 401

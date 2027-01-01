@@ -116,7 +116,7 @@ class Ingestor:
                     source=source,
                     share=share,
                     metadata=meta,
-                    queue_download=self.cfg.download.enabled,
+                    queue_download=self.cfg.downloads_enabled(playlist.slug),
                 )
                 touched = touched or item_created or share_created
                 if item_created:

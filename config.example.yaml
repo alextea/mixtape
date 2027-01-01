@@ -14,6 +14,8 @@ playlists:
   # - slug: live-sets
   #   name: Live sets
   #   channels: [C0456EFGH, C0789IJKL]
+  #   download: false   # never download this playlist, even when download.enabled is true
+  #                     # (download: true downloads it even when download.enabled is false)
 
 # Ignore links shorter than this (e.g. single tracks). 0 = keep everything.
 # Links whose length can't be looked up are always kept.
@@ -51,7 +53,8 @@ web:
   # access_key: ...          # or MIXTAPE_ACCESS_KEY; lets ?key=... in, e.g. for feed readers
 
 download:
-  enabled: false                 # queue new items for the download worker
+  enabled: false                 # queue new items for the download worker (a playlist's own
+                                 # download: true/false overrides this)
   output_dir: /mixes             # on the worker's machine; may contain {playlist}
   format: "bestaudio[ext=m4a]/bestaudio/best"
   audio_codec: m4a               # m4a, mp3, opus, flac, or best (keep the original)
