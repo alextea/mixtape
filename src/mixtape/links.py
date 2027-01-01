@@ -25,7 +25,20 @@ DEFAULT_SOURCES: dict[str, str] = {
     "bandcamp.com": "bandcamp",
     "nts.live": "nts",
     "vimeo.com": "vimeo",
+    # Music streaming services: collected and playable on the page, never downloaded.
+    "open.spotify.com": "spotify",
+    "music.apple.com": "apple_music",
+    "tidal.com": "tidal",
+    "deezer.com": "deezer",
 }
+
+# Sources whose links are DRM-protected streams: no downloading, and yt-dlp can't read them.
+STREAMING_SOURCES = {"spotify", "apple_music", "tidal", "deezer"}
+
+SPOTIFY_TYPES = {"track", "album", "playlist", "episode", "show", "artist"}
+APPLE_TYPES = {"album", "song", "playlist", "music-video", "artist"}
+TIDAL_TYPES = {"track", "album", "playlist", "video", "mix", "artist"}
+DEEZER_TYPES = {"track", "album", "playlist", "episode", "show", "artist"}
 
 
 def extract_urls(message: dict[str, Any]) -> list[str]:
@@ -127,6 +140,33 @@ def normalize_url(url: str) -> str | None:
         path = path.rstrip("/") + "/"
         return urlunsplit(("https", host, path, "", ""))
 
+    # --- Streaming services: keep only the type and ID ---------------------
+    segments = [s for s in path.split("/") if s]
+    if host == "open.spotify.com":
+        if segments and segments[0].startswith("intl-"):  # /intl-de/track/...
+            segments = segments[1:]
+        if len(segments) >= 2 and segments[0] in SPOTIFY_TYPES:
+            return f"https://open.spotify.com/{segments[0]}/{segments[1]}"
+    if host in ("music.apple.com", "geo.music.apple.com", "itunes.apple.com"):
+        # /gb/album/<slug>/<id>?i=<track>: country and slug vary by who shares it.
+        rest = segments[1:] if segments and len(segments[0]) == 2 else segments
+        if rest and rest[0] in APPLE_TYPES and len(rest) >= 2:
+            item_id = rest[-1]
+            query = dict(parse_qsl(parts.query))
+            if rest[0] == "album" and query.get("i"):
+                return f"https://music.apple.com/song/{query['i']}"  # a track shared from its album
+            return f"https://music.apple.com/{rest[0]}/{item_id}"
+    if _host_matches(host, "tidal.com"):
+        # /browse/track/<id>, /track/<id>, /album/<slug>/<id>, /browse/track/<id>/u
+        rest = [s for s in segments if s not in ("browse", "u")]
+        ids = [s for s in rest[1:] if s.isdigit() or re.fullmatch(r"[0-9a-f-]{20,}", s)]
+        if rest and rest[0] in TIDAL_TYPES and ids:
+            return f"https://tidal.com/browse/{rest[0]}/{ids[-1]}"
+    if _host_matches(host, "deezer.com"):
+        rest = segments[1:] if segments and len(segments[0]) == 2 else segments  # /en/track/...
+        if len(rest) >= 2 and rest[0] in DEEZER_TYPES:
+            return f"https://www.deezer.com/{rest[0]}/{rest[1]}"
+
     # --- Everything else -------------------------------------------------
     if host.startswith("m.") and host.count(".") >= 2:
         host = host[2:]
@@ -195,7 +235,17 @@ def is_single_item(url: str, source: str) -> bool:
         return len(segments) >= 2 and segments[0] in ("track", "album")
     if source in ("hearthis", "vimeo"):
         return bool(segments)
+    if source in STREAMING_SOURCES:
+        # A track, album, playlist or episode; not an artist page or a podcast's whole show.
+        kind = segments[1] if source == "tidal" and segments[:1] == ["browse"] else (segments[0] if segments else "")
+        return len(segments) >= 2 and kind not in ("artist", "show")
     return True
+
+
+def streaming_kind(url: str) -> tuple[str, str] | None:
+    """(type, id) of a canonical streaming-service URL, e.g. ("track", "0DiWol3AO6WpXZgp0goxAV")."""
+    segments = [s for s in urlsplit(url).path.split("/") if s and s != "browse"]
+    return (segments[0], segments[1]) if len(segments) >= 2 else None
 
 
 def youtube_id(url: str) -> str | None:

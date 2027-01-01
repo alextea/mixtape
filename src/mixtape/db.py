@@ -8,6 +8,8 @@ import time
 from dataclasses import dataclass
 from typing import Any
 
+from .links import STREAMING_SOURCES
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS items (
     id              INTEGER PRIMARY KEY,
@@ -303,8 +305,9 @@ class Database:
         sql = (
             f"UPDATE items SET download_status = 'pending', attempts = 0, next_attempt_at = 0, error = NULL"
             f" WHERE download_status IN ({placeholders})"
+            f" AND source NOT IN ({','.join('?' for _ in STREAMING_SOURCES)})"
         )
-        args: list[Any] = list(statuses)
+        args: list[Any] = list(statuses) + sorted(STREAMING_SOURCES)
         if playlist_slugs is not None:
             if not playlist_slugs:
                 return 0

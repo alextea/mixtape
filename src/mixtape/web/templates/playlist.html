@@ -53,20 +53,22 @@
 {% for item in items %}
   {% set embed = embed_url(item) %}
   <li class="card item" id="item-{{ item.id }}">
-    <button class="thumb {{ '' if embed else 'noembed' }}" {% if embed %}data-embed="{{ embed }}" data-source="{{ item.source }}" aria-label="Play {{ item_title(item) }}"{% else %}disabled aria-hidden="true"{% endif %}>
+    <button class="thumb {{ '' if embed else 'noembed' }}" {% if embed %}data-embed="{{ embed }}" data-height="{{ embed_height(item) or '' }}" aria-label="Play {{ item_title(item) }}"{% else %}disabled aria-hidden="true"{% endif %}>
       {% if item.thumbnail %}<img src="{{ item.thumbnail }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}
       {% if embed %}<span class="play">▶</span>{% endif %}
     </button>
     <div>
       <h2><a href="{{ item.canonical_url }}" target="_blank" rel="noopener">{{ item_title(item) }}</a></h2>
       <div class="meta">
-        <span>{{ item.source }}</span>
+        <span>{{ item.source | source_label }}</span>
         {% if item.duration %}<span>{{ item.duration | duration }}</span>{% endif %}
         <span>{{ item.posted_at | date }}</span>
         {% set names = item.shares | map(attribute='user_name') | select | unique | list %}
         {% if names %}<span>shared by
           {% for n in names %}<a href="?poster={{ n | urlencode }}">{{ n }}</a>{{ ", " if not loop.last }}{% endfor %}
         </span>{% endif %}
+        {% set elsewhere = listen_elsewhere_url(item) %}
+        {% if elsewhere %}<a href="{{ elsewhere }}" target="_blank" rel="noopener" title="The same music on Spotify, Apple Music, Tidal, YouTube and more">Listen elsewhere ↗</a>{% endif %}
         {% if item.slack_permalink %}<a href="{{ item.slack_permalink }}" target="_blank" rel="noopener">Slack ↗</a>{% endif %}
         {% if item.download_status == 'done' %}<span class="lib" title="{{ item.file_path or '' }}">✓ in library</span>
         {% elif item.download_status in ('pending', 'claimed') %}<span>downloading…</span>
@@ -86,7 +88,6 @@
 
 <script>
   // Load a player only when asked: dozens of iframes at once would make the page crawl.
-  const heights = { youtube: null, soundcloud: 166, mixcloud: 120, vimeo: null };
   document.querySelectorAll('.thumb[data-embed]').forEach(btn => {
     btn.addEventListener('click', () => {
       const li = btn.closest('.item');
@@ -97,9 +98,9 @@
       div.className = 'player';
       const frame = document.createElement('iframe');
       frame.src = btn.dataset.embed;
-      frame.allow = 'autoplay; encrypted-media; picture-in-picture';
+      frame.allow = 'autoplay; encrypted-media; clipboard-write; picture-in-picture';
       frame.allowFullscreen = true;
-      const h = heights[btn.dataset.source];
+      const h = Number(btn.dataset.height);
       if (h) frame.height = h; else frame.style.aspectRatio = '16 / 9';
       div.appendChild(frame);
       li.appendChild(div);

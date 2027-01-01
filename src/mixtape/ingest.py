@@ -7,7 +7,7 @@ from typing import Any, Callable, Protocol
 
 from .config import Config
 from .db import Database, Share
-from .links import detect_source, extract_urls, is_single_item, normalize_url
+from .links import STREAMING_SOURCES, detect_source, extract_urls, is_single_item, normalize_url
 from .metadata import fetch_metadata, resolve_short_link
 
 log = logging.getLogger(__name__)
@@ -119,7 +119,8 @@ class Ingestor:
                     source=source,
                     share=share,
                     metadata=meta,
-                    queue_download=self.cfg.downloads_enabled(playlist.slug),
+                    # Streaming services are DRM-protected: listed and playable, never downloaded.
+                    queue_download=self.cfg.downloads_enabled(playlist.slug) and source not in STREAMING_SOURCES,
                 )
                 touched = touched or item_created or share_created
                 if item_created:

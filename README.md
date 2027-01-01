@@ -18,6 +18,7 @@ It works with any Slack workspace and any channels. Everything is set in `config
 - **Collects links** from new messages, thread replies and edits in the configured channels, then reacts 🎧 so people know the link was picked up.
 - **Dedupes.** A `youtu.be/…?si=…` link and a `youtube.com/watch?v=…` link are the same mix, and so are SoundCloud links with `?in=…`. When someone reposts a mix, it's recorded as "also shared by" on the existing item instead of a second copy.
 - **Looks up metadata** (title, artist, length, artwork) through yt-dlp, falling back to oEmbed. `min_duration_minutes` can skip single tracks, and each playlist can set its own.
+- **Streaming services.** Spotify, Apple Music, Tidal and Deezer links are collected too, with their own player and a "Listen elsewhere" link to [song.link](https://song.link), which lists the same track or album on the other services. They're never downloaded: the services are DRM-protected. Their players play 30-second previews unless you're signed in to that service.
 - **Web page** for each playlist with in-page players, search, and filters by source and by who shared the mix.
 - **RSS feed** (`/p/<slug>/feed.xml`) and **M3U** (`/p/<slug>.m3u`, which plays in VLC and mpv) for each playlist, plus a **JSON API** (`/api/...`).
 - **Backfill.** `mixtape backfill` imports a channel's history.
@@ -179,4 +180,5 @@ railway ssh --service mixtape -- mixtape refresh
 
 - yt-dlp has to keep up with site changes, so rebuild the images now and then (`--build`) to get the newest one.
 - Bandcamp, NTS and other links without an embed player show as plain links. They still download.
+- The same release shared from two streaming services (say, Spotify and Apple Music) shows as two items. Matching across services needs song.link's API, which now needs a key.
 - Data is one SQLite file (`/data/mixtape.db` in the container). Back it up however you back up files.

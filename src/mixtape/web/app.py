@@ -18,7 +18,7 @@ from pydantic import BaseModel
 from ..config import Config, Playlist
 from ..db import Database
 from ..feeds import build_m3u, build_rss, format_duration, item_title
-from ..links import youtube_id
+from ..links import STREAMING_SOURCES, streaming_kind, youtube_id
 
 TEMPLATES = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
 PAGE_SIZE = 50
@@ -38,7 +38,44 @@ def embed_url(item: dict[str, Any]) -> str | None:
     if source == "vimeo":
         vid = urlsplit(url).path.strip("/").split("/")[-1]
         return f"https://player.vimeo.com/video/{vid}?autoplay=1" if vid.isdigit() else None
+    kind = streaming_kind(url) if source in STREAMING_SOURCES else None
+    if kind:
+        what, item_id = kind
+        if source == "spotify":
+            return f"https://open.spotify.com/embed/{what}/{item_id}"
+        if source == "apple_music":
+            return f"https://embed.music.apple.com/{what}/{item_id}"
+        if source == "tidal":
+            return f"https://embed.tidal.com/{what}s/{item_id}"
+        if source == "deezer":
+            return f"https://widget.deezer.com/widget/auto/{what}/{item_id}"
     return None
+
+
+# Player heights in pixels; None means a 16:9 video.
+SINGLE_HEIGHTS = {"soundcloud": 166, "mixcloud": 120, "spotify": 152, "apple_music": 175, "tidal": 120, "deezer": 150}
+LIST_HEIGHTS = {"spotify": 352, "apple_music": 450, "tidal": 300, "deezer": 300}  # albums and playlists
+
+
+def embed_height(item: dict[str, Any]) -> int | None:
+    source = item["source"]
+    kind = streaming_kind(item["canonical_url"]) if source in STREAMING_SOURCES else None
+    if kind and kind[0] in ("album", "playlist", "mix", "show"):
+        return LIST_HEIGHTS.get(source)
+    return SINGLE_HEIGHTS.get(source)
+
+
+def listen_elsewhere_url(item: dict[str, Any]) -> str | None:
+    """song.link's page for a streaming link: the same track or album on every other service."""
+    return f"https://song.link/{item['canonical_url']}" if item["source"] in STREAMING_SOURCES else None
+
+
+SOURCE_LABELS = {"apple_music": "Apple Music", "youtube": "YouTube", "soundcloud": "SoundCloud", "nts": "NTS",
+                 "hearthis": "hearthis.at"}
+
+
+def source_label(source: str) -> str:
+    return SOURCE_LABELS.get(source) or source.replace("_", " ").title()
 
 
 def _ts(value: float | None) -> str:
@@ -51,6 +88,9 @@ TEMPLATES.env.filters["duration"] = format_duration
 TEMPLATES.env.filters["date"] = _ts
 TEMPLATES.env.globals["item_title"] = item_title
 TEMPLATES.env.globals["embed_url"] = embed_url
+TEMPLATES.env.globals["embed_height"] = embed_height
+TEMPLATES.env.globals["listen_elsewhere_url"] = listen_elsewhere_url
+TEMPLATES.env.filters["source_label"] = source_label
 
 
 class ClaimRequest(BaseModel):

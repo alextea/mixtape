@@ -43,6 +43,12 @@ sources:
     bandcamp.com: bandcamp
     nts.live: nts
     vimeo.com: vimeo
+    # Streaming services: listed with a player and a "Listen elsewhere" link, never downloaded.
+    # Keep these names: they're how Mixtape knows a link is a DRM-protected stream.
+    open.spotify.com: spotify
+    music.apple.com: apple_music
+    tidal.com: tidal
+    deezer.com: deezer
   # Also accept any other site yt-dlp has a dedicated extractor for.
   any_ytdlp_supported: false
 
