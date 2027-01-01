@@ -115,6 +115,7 @@ Files are named `Artist - Title [id].m4a` and get cover art and chapters where t
 Downloads are set in `config.yaml` under `download`. To use a config file with the worker, mount it at `/config/config.yaml`.
 
 - **Filenames:** `filename_template` is a [yt-dlp output template](https://github.com/yt-dlp/yt-dlp#output-template). Use `%(mix_artist)s` for the artist the file is tagged with, so names always match the tags. SoundCloud mixes are often uploaded by a club or radio account, so `%(uploader)s` can differ. `"%(mix_artist)s/%(title)s [%(id)s].%(ext)s"` gives a folder for each artist.
+- **Temp folder:** set `temp_dir` to download and process mixes there and move only finished files into `output_dir`. That way music apps never see half-finished files, partial downloads or loose cover images. Use a local disk if `output_dir` is a network share.
 - **Subfolders:** `output_dir` can contain `{playlist}`, for a folder for each playlist.
 - **Album tag:** `album_tag: playlist` uses the playlist's name as the album instead.
 - **Format:** `format` and `audio_codec` choose what's downloaded and what it's converted to (m4a by default).

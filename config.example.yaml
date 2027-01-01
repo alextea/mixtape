@@ -61,6 +61,7 @@ download:
   # %(mix_artist)s = the artist the file is tagged with. For a folder per artist:
   #   "%(mix_artist)s/%(title)s [%(id)s].%(ext)s"
   filename_template: "%(mix_artist)s - %(title)s [%(id)s].%(ext)s"
+  # temp_dir: /tmp/mixtape       # download here, move only finished files into output_dir
   album_tag: title               # album = the mix's title (or "playlist" for the playlist name)
   # cookies_file: /config/cookies.txt   # helps when YouTube asks to "confirm you're not a bot"
   lease_minutes: 180

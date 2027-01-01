@@ -32,3 +32,14 @@ def test_mix_artist_prefers_site_artist_over_uploader():
     assert mix_artist({"artists": ["A", "B"]}, ITEM) == "A, B"
     assert mix_artist({"uploader": "Club"}, ITEM) == "Club"
     assert mix_tags(info, ITEM)["meta_album_artist"] == "Intergalactic Gary"
+
+
+def test_temp_dir_goes_to_ytdlp_paths(tmp_path):
+    from mixtape.config import Config
+    from mixtape.worker import ytdlp_options
+
+    cfg = Config.model_validate({"download": {"output_dir": str(tmp_path / "lib"), "temp_dir": str(tmp_path / "tmp")}})
+    paths = ytdlp_options(cfg, {"canonical_url": "x", "playlist_name": "P"})["paths"]
+    assert paths == {"home": str(tmp_path / "lib"), "temp": str(tmp_path / "tmp")}
+    cfg.download.temp_dir = None
+    assert "temp" not in ytdlp_options(cfg, {"canonical_url": "x"})["paths"]

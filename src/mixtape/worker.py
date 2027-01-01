@@ -31,6 +31,12 @@ def ytdlp_options(cfg: Config, item: dict[str, Any]) -> dict[str, Any]:
     archive = Path(d.archive_file).expanduser() if d.archive_file else Path(d.output_dir.replace("{playlist}", "")).expanduser() / ".mixtape-archive.txt"
     archive.parent.mkdir(parents=True, exist_ok=True)
 
+    paths = {"home": str(output_dir)}
+    if d.temp_dir:
+        temp_dir = Path(d.temp_dir).expanduser()
+        temp_dir.mkdir(parents=True, exist_ok=True)
+        paths["temp"] = str(temp_dir)
+
     postprocessors: list[dict[str, Any]] = [
         {"key": "FFmpegExtractAudio", "preferredcodec": d.audio_codec, "preferredquality": "0"},
         {"key": "FFmpegMetadata", "add_metadata": True, "add_chapters": True},
@@ -41,7 +47,7 @@ def ytdlp_options(cfg: Config, item: dict[str, Any]) -> dict[str, Any]:
     opts: dict[str, Any] = {
         "format": d.format,
         "outtmpl": d.filename_template,
-        "paths": {"home": str(output_dir)},
+        "paths": paths,
         "download_archive": str(archive),
         "noplaylist": True,
         "writethumbnail": True,
