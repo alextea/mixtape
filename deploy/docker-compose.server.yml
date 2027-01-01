@@ -1,0 +1,35 @@
+# Runs on the VPS: Slack listener + web app, with Caddy in front for HTTPS.
+#   cp .env.example .env && cp config.example.yaml config.yaml   (in the repo root, then edit both)
+#   docker compose -f deploy/docker-compose.server.yml --env-file .env up -d --build
+services:
+  mixtape:
+    build: ..
+    command: server
+    restart: unless-stopped
+    env_file: ../.env
+    volumes:
+      - ../config.yaml:/config/config.yaml:ro
+      - mixtape-data:/data
+    expose:
+      - "8080"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/healthz')"]
+      interval: 60s
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      MIXTAPE_DOMAIN: ${MIXTAPE_DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on:
+      - mixtape
+
+volumes:
+  mixtape-data:
+  caddy-data:

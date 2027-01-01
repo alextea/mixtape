@@ -1,0 +1,4 @@
+{$MIXTAPE_DOMAIN} {
+	encode gzip
+	reverse_proxy mixtape:8080
+}
