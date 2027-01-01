@@ -58,7 +58,8 @@ class DownloadConfig(BaseModel):
     output_dir: str = "./downloads"  # may contain {playlist}
     format: str = "bestaudio[ext=m4a]/bestaudio/best"
     audio_codec: str = "m4a"  # m4a, mp3, opus, flac, or "best" to keep the original
-    filename_template: str = "%(uploader)s - %(title)s [%(id)s].%(ext)s"
+    # %(mix_artist)s is the artist the file is tagged with: the site's artist, else the uploader.
+    filename_template: str = "%(mix_artist)s - %(title)s [%(id)s].%(ext)s"
     # Album tag: the mix's own title (each mix is its own album, grouped under its artist)
     # or the playlist's name (every mix in one album per artist).
     album_tag: Literal["title", "playlist"] = "title"

@@ -80,7 +80,7 @@ def mix_tags(info: dict[str, Any], item: dict[str, Any], album_tag: str = "title
     music libraries (Plex, Navidrome) list one artist's mixes together without lumping them
     into one album. The playlist name goes in the grouping tag so it isn't lost.
     """
-    artist = info.get("artist") or info.get("uploader") or info.get("channel") or item.get("uploader")
+    artist = mix_artist(info, item)
     title = info.get("title") or item.get("title")
     playlist = item.get("playlist_name") or item.get("playlist_slug") or "Mixes"
     tags = {
@@ -95,17 +95,29 @@ def mix_tags(info: dict[str, Any], item: dict[str, Any], album_tag: str = "title
     return tags
 
 
+def mix_artist(info: dict[str, Any], item: dict[str, Any]) -> str | None:
+    """The mix's artist: the site's own artist credit, else the account that uploaded it.
+
+    Used for both the artist tags and %(mix_artist)s in filename templates, so a file's folder
+    always matches its tags (SoundCloud mixes are often uploaded by a club or radio account).
+    """
+    artists = info.get("artists")
+    if isinstance(artists, list) and artists:
+        joined = ", ".join(str(a) for a in artists if a)
+        if joined:
+            return joined
+    return info.get("artist") or info.get("uploader") or info.get("channel") or item.get("uploader")
+
+
 def _tagger(item: dict[str, Any], album_tag: str):
     """A yt-dlp pre-process hook that adds mix_tags() to the info dict before download."""
     from yt_dlp.postprocessor import PostProcessor
 
     class MixTagger(PostProcessor):
         def run(self, info):
-            for key, value in mix_tags(info, item, album_tag).items():
-                if key == "meta_artist":
-                    info.setdefault(key, value)  # keep an artist the extractor already chose
-                else:
-                    info[key] = value
+            info.update(mix_tags(info, item, album_tag))
+            # Runs before the filename is worked out, so templates can use %(mix_artist)s.
+            info["mix_artist"] = mix_artist(info, item) or "Unknown Artist"
             return [], info
 
     return MixTagger()
