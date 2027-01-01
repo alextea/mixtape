@@ -102,7 +102,23 @@ railway ssh --service mixtape -- mixtape backfill --since 2024-01-01 --channel C
 docker compose -f deploy/docker-compose.worker.yml --env-file .env up -d --build
 ```
 
-Files are named `Uploader - Title [id].m4a` and tagged with album = playlist name, genre = `DJ Mix` and comment = the source URL. They also get cover art and chapters where the source has them. The format, codec, filename template and a `{playlist}` subfolder are all set in `config.yaml` under `download`. To use a config file with the worker, mount it at `/config/config.yaml`.
+Files are named `Uploader - Title [id].m4a` and get cover art and chapters where the source has them. Each mix is tagged as its own album, so music libraries like Plex and Navidrome list an artist's mixes side by side:
+
+| Tag | Value |
+|---|---|
+| album | the mix's title |
+| artist, album artist | the uploader |
+| grouping | the playlist's name |
+| genre | `DJ Mix` |
+| comment | the source URL |
+
+Downloads are set in `config.yaml` under `download`. To use a config file with the worker, mount it at `/config/config.yaml`.
+
+- **Filenames:** `filename_template` is a [yt-dlp output template](https://github.com/yt-dlp/yt-dlp#output-template). `"%(uploader)s/%(title)s [%(id)s].%(ext)s"` gives a folder for each artist.
+- **Subfolders:** `output_dir` can contain `{playlist}`, for a folder for each playlist.
+- **Album tag:** `album_tag: playlist` uses the playlist's name as the album instead.
+- **Format:** `format` and `audio_codec` choose what's downloaded and what it's converted to (m4a by default).
+- **Archive:** the worker records what it has downloaded in `archive_file`, so a mix is never downloaded twice. By default it's a hidden file in `output_dir`. Set it to a path outside your library if your music app shows hidden files.
 
 The worker is meant to run at home. YouTube often blocks downloads from datacenter IPs ("Sign in to confirm you're not a bot"), and running on the NAS means nothing has to be synced. If YouTube blocks the worker anyway, export cookies from a logged-in browser to `cookies.txt` and set `download.cookies_file`. The worker only makes outbound requests to the server, so it needs no open ports on the NAS.
 
