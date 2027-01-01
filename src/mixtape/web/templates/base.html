@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{{ title }}{% endblock %}</title>
+{% block head %}{% endblock %}
+<style>
+  :root {
+    --bg: #f6f5f2; --fg: #1c1b19; --muted: #6b675f; --line: #e2dfd8; --card: #fff;
+    --accent: #d2452c; --ok: #2f7d4f; --radius: 10px;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #141412; --fg: #ecebe7; --muted: #9a968d; --line: #2b2a27; --card: #1c1c1a; --accent: #ff6a4d; --ok: #5cc48a; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  a { color: inherit; }
+  header.site { border-bottom: 1px solid var(--line); }
+  header.site .wrap { display: flex; align-items: baseline; gap: 1rem; }
+  header.site a.brand { font-weight: 700; text-decoration: none; letter-spacing: -.01em; font-size: 1.1rem; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 1rem 1.25rem; }
+  h1 { font-size: 1.75rem; letter-spacing: -.02em; margin: 1rem 0 .25rem; }
+  .muted { color: var(--muted); }
+  .small { font-size: .85rem; }
+  .pill { display: inline-block; padding: .1rem .55rem; border: 1px solid var(--line); border-radius: 999px; font-size: .8rem; text-decoration: none; color: var(--muted); }
+  .pill.on { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+  .row { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
+  button, .btn { font: inherit; cursor: pointer; border: 1px solid var(--line); background: var(--card); color: var(--fg); border-radius: 8px; padding: .35rem .8rem; text-decoration: none; }
+  button:hover, .btn:hover { border-color: var(--muted); }
+  input[type=search] { font: inherit; padding: .35rem .7rem; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--fg); min-width: 14rem; }
+</style>
+</head>
+<body>
+<header class="site"><div class="wrap"><a class="brand" href="/">{{ title }}</a><span class="muted small">mixes from Slack</span></div></header>
+<main class="wrap">{% block content %}{% endblock %}</main>
+</body>
+</html>

@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}{{ playlist.name }} · {{ title }}{% endblock %}
+{% block head %}
+<link rel="alternate" type="application/rss+xml" title="{{ playlist.name }}" href="/p/{{ playlist.slug }}/feed.xml{{ key }}">
+<style>
+  .items { list-style: none; padding: 0; margin: 1rem 0; display: grid; gap: .75rem; }
+  .item { display: grid; grid-template-columns: 96px 1fr; gap: .9rem; padding: .75rem; }
+  .thumb { width: 96px; height: 96px; border-radius: 6px; object-fit: cover; background: var(--line); position: relative; border: 0; padding: 0; cursor: pointer; overflow: hidden; }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .thumb .play { position: absolute; inset: 0; display: grid; place-items: center; font-size: 1.6rem; color: #fff; background: rgba(0,0,0,.25); opacity: 0; transition: opacity .15s; }
+  .thumb:hover .play, .thumb:focus .play { opacity: 1; }
+  .thumb.noembed { cursor: default; }
+  .item h2 { font-size: 1rem; margin: 0 0 .15rem; line-height: 1.35; }
+  .item h2 a { text-decoration: none; }
+  .item h2 a:hover { text-decoration: underline; }
+  .meta { color: var(--muted); font-size: .85rem; display: flex; gap: .4rem .75rem; flex-wrap: wrap; }
+  .lib { color: var(--ok); font-weight: 600; }
+  .failed { color: var(--accent); }
+  .player { grid-column: 1 / -1; }
+  .player iframe { width: 100%; border: 0; border-radius: 6px; display: block; }
+  .pager { display: flex; justify-content: space-between; margin: 1.5rem 0; }
+</style>
+{% endblock %}
+{% block content %}
+<h1>{{ playlist.name }}</h1>
+{% if playlist.description %}<p class="muted" style="margin-top:0">{{ playlist.description }}</p>{% endif %}
+<div class="row small muted">
+  <span>{{ stats.count }} mixes{% if stats.downloaded %} · {{ stats.downloaded }} in library{% endif %}</span>
+  <a class="pill" href="/p/{{ playlist.slug }}/feed.xml{{ key }}">RSS</a>
+  <a class="pill" href="/p/{{ playlist.slug }}.m3u{{ key }}">M3U</a>
+</div>
+
+<form class="row" style="margin-top:1rem" method="get">
+  <input type="search" name="q" value="{{ filters.q or '' }}" placeholder="Search titles and artists">
+  {% if filters.source %}<input type="hidden" name="source" value="{{ filters.source }}">{% endif %}
+  {% if filters.poster %}<input type="hidden" name="poster" value="{{ filters.poster }}">{% endif %}
+  <button type="submit">Search</button>
+</form>
+
+{% if stats.sources | length > 1 %}
+<div class="row" style="margin-top:.75rem">
+  <a class="pill {{ 'on' if not filters.source }}" href="{{ qs(source=None) }}">All sources</a>
+  {% for s in stats.sources %}
+    <a class="pill {{ 'on' if filters.source == s }}" href="{{ qs(source=s) }}">{{ s }}</a>
+  {% endfor %}
+</div>
+{% endif %}
+{% if filters.poster %}
+<div class="row" style="margin-top:.5rem"><span class="pill on">shared by {{ filters.poster }}</span><a class="small muted" href="/p/{{ playlist.slug }}">clear</a></div>
+{% endif %}
+
+<ul class="items">
+{% for item in items %}
+  {% set embed = embed_url(item) %}
+  <li class="card item" id="item-{{ item.id }}">
+    <button class="thumb {{ '' if embed else 'noembed' }}" {% if embed %}data-embed="{{ embed }}" data-source="{{ item.source }}" aria-label="Play {{ item_title(item) }}"{% else %}disabled aria-hidden="true"{% endif %}>
+      {% if item.thumbnail %}<img src="{{ item.thumbnail }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}
+      {% if embed %}<span class="play">▶</span>{% endif %}
+    </button>
+    <div>
+      <h2><a href="{{ item.canonical_url }}" target="_blank" rel="noopener">{{ item_title(item) }}</a></h2>
+      <div class="meta">
+        <span>{{ item.source }}</span>
+        {% if item.duration %}<span>{{ item.duration | duration }}</span>{% endif %}
+        <span>{{ item.posted_at | date }}</span>
+        {% set names = item.shares | map(attribute='user_name') | select | unique | list %}
+        {% if names %}<span>shared by
+          {% for n in names %}<a href="?poster={{ n | urlencode }}">{{ n }}</a>{{ ", " if not loop.last }}{% endfor %}
+        </span>{% endif %}
+        {% if item.slack_permalink %}<a href="{{ item.slack_permalink }}" target="_blank" rel="noopener">Slack ↗</a>{% endif %}
+        {% if item.download_status == 'done' %}<span class="lib" title="{{ item.file_path or '' }}">✓ in library</span>
+        {% elif item.download_status in ('pending', 'claimed') %}<span>downloading…</span>
+        {% elif item.download_status == 'failed' %}<span class="failed" title="{{ item.error or '' }}">download failed</span>{% endif %}
+      </div>
+    </div>
+  </li>
+{% else %}
+  <li class="muted">Nothing here yet. Post a link in the channel.</li>
+{% endfor %}
+</ul>
+
+<div class="pager">
+  <span>{% if page > 1 %}<a class="btn" href="{{ qs(page=page - 1) }}">← Newer</a>{% endif %}</span>
+  <span>{% if has_next %}<a class="btn" href="{{ qs(page=page + 1) }}">Older →</a>{% endif %}</span>
+</div>
+
+<script>
+  // Load a player only when asked: dozens of iframes at once would make the page crawl.
+  const heights = { youtube: null, soundcloud: 166, mixcloud: 120, vimeo: null };
+  document.querySelectorAll('.thumb[data-embed]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const li = btn.closest('.item');
+      const open = li.querySelector('.player');
+      document.querySelectorAll('.player').forEach(p => p.remove());
+      if (open) return;
+      const div = document.createElement('div');
+      div.className = 'player';
+      const frame = document.createElement('iframe');
+      frame.src = btn.dataset.embed;
+      frame.allow = 'autoplay; encrypted-media; picture-in-picture';
+      frame.allowFullscreen = true;
+      const h = heights[btn.dataset.source];
+      if (h) frame.height = h; else frame.style.aspectRatio = '16 / 9';
+      div.appendChild(frame);
+      li.appendChild(div);
+    });
+  });
+</script>
+{% endblock %}

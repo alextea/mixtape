@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Playlists</h1>
+{% if not playlists %}
+  <p class="muted">No playlists configured yet. Add some to <code>config.yaml</code>.</p>
+{% endif %}
+<div style="display:grid; gap:.75rem; margin-top:1rem">
+{% for entry in playlists %}
+  {% set p = entry.playlist %}{% set s = entry.stats %}
+  <a class="card" href="/p/{{ p.slug }}" style="display:block; padding:1rem 1.1rem; text-decoration:none">
+    <div style="font-weight:650; font-size:1.1rem">{{ p.name }}</div>
+    {% if p.description %}<div class="muted">{{ p.description }}</div>{% endif %}
+    <div class="muted small" style="margin-top:.35rem">
+      {{ s.count }} mix{{ "" if s.count == 1 else "es" }}
+      {% if s.latest %} · latest {{ s.latest | date }}{% endif %}
+      {% if s.downloaded %} · {{ s.downloaded }} in library{% endif %}
+    </div>
+  </a>
+{% endfor %}
+</div>
+{% endblock %}
