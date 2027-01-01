@@ -63,7 +63,7 @@ def download(cfg: Config, item: dict[str, Any]) -> str | None:
     import yt_dlp
 
     with yt_dlp.YoutubeDL(ytdlp_options(cfg, item)) as ydl:
-        ydl.add_post_processor(_tagger(item), when="pre_process")
+        ydl.add_post_processor(_tagger(item, cfg.download.album_tag), when="pre_process")
         info = ydl.extract_info(item["canonical_url"], download=True)
     if not info:
         return None
@@ -73,16 +73,39 @@ def download(cfg: Config, item: dict[str, Any]) -> str | None:
     return info.get("filepath")
 
 
-def _tagger(item: dict[str, Any]):
-    """A yt-dlp pre-process hook that sets library-friendly tags (FFmpegMetadata writes meta_* fields)."""
+def mix_tags(info: dict[str, Any], item: dict[str, Any], album_tag: str = "title") -> dict[str, str]:
+    """Tags for a downloaded mix, as yt-dlp meta_* fields (FFmpegMetadata writes them to the file).
+
+    By default each mix is its own album, named after the mix and credited to its artist, so
+    music libraries (Plex, Navidrome) list one artist's mixes together without lumping them
+    into one album. The playlist name goes in the grouping tag so it isn't lost.
+    """
+    artist = info.get("artist") or info.get("uploader") or info.get("channel") or item.get("uploader")
+    title = info.get("title") or item.get("title")
+    playlist = item.get("playlist_name") or item.get("playlist_slug") or "Mixes"
+    tags = {
+        "meta_album": (title if album_tag == "title" else playlist) or playlist,
+        "meta_grouping": playlist,
+        "meta_genre": "DJ Mix",
+        "meta_comment": item["canonical_url"],
+    }
+    if artist:
+        tags["meta_artist"] = artist
+        tags["meta_album_artist"] = artist
+    return tags
+
+
+def _tagger(item: dict[str, Any], album_tag: str):
+    """A yt-dlp pre-process hook that adds mix_tags() to the info dict before download."""
     from yt_dlp.postprocessor import PostProcessor
 
     class MixTagger(PostProcessor):
         def run(self, info):
-            info["meta_album"] = item.get("playlist_name") or "Mixes"
-            info["meta_genre"] = "DJ Mix"
-            info["meta_comment"] = item["canonical_url"]
-            info.setdefault("meta_artist", info.get("artist") or info.get("uploader") or info.get("channel"))
+            for key, value in mix_tags(info, item, album_tag).items():
+                if key == "meta_artist":
+                    info.setdefault(key, value)  # keep an artist the extractor already chose
+                else:
+                    info[key] = value
             return [], info
 
     return MixTagger()

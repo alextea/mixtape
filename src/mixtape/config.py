@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel, Field, field_validator
@@ -59,6 +59,9 @@ class DownloadConfig(BaseModel):
     format: str = "bestaudio[ext=m4a]/bestaudio/best"
     audio_codec: str = "m4a"  # m4a, mp3, opus, flac, or "best" to keep the original
     filename_template: str = "%(uploader)s - %(title)s [%(id)s].%(ext)s"
+    # Album tag: the mix's own title (each mix is its own album, grouped under its artist)
+    # or the playlist's name (every mix in one album per artist).
+    album_tag: Literal["title", "playlist"] = "title"
     cookies_file: str | None = None
     archive_file: str | None = None  # defaults to <output_dir>/.mixtape-archive.txt
     lease_minutes: int = 180

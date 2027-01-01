@@ -59,6 +59,7 @@ download:
   format: "bestaudio[ext=m4a]/bestaudio/best"
   audio_codec: m4a               # m4a, mp3, opus, flac, or best (keep the original)
   filename_template: "%(uploader)s - %(title)s [%(id)s].%(ext)s"
+  album_tag: title               # album = the mix's title (or "playlist" for the playlist name)
   # cookies_file: /config/cookies.txt   # helps when YouTube asks to "confirm you're not a bot"
   lease_minutes: 180
   max_attempts: 5
