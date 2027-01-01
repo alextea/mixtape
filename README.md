@@ -1,0 +1,138 @@
+# Mixtape
+
+A self-hosted Slack bot that watches channels for DJ mix links (YouTube, SoundCloud, Mixcloud, hearthis.at, Bandcamp, NTS, Vimeo, or anything [yt-dlp](https://github.com/yt-dlp/yt-dlp) supports) and collects them into playlists you can browse, play, search and subscribe to. An optional worker downloads each mix as a tagged audio file into your music library, for example a `Mixes` folder on a NAS.
+
+It works with any Slack workspace and any channels. Everything is set in `config.yaml` and env vars.
+
+```
+ Slack channel ──(Socket Mode)──▶  mixtape server  ──▶  web page · RSS · M3U · JSON
+                                   (VPS, SQLite)
+                                        ▲  │ download queue (HTTPS, token)
+                                        │  ▼
+                                   mixtape worker  ──▶  /volume1/music/Mixes/*.m4a
+                                   (NAS, yt-dlp)
+```
+
+## What it does
+
+- **Collects links** from new messages, thread replies and edits in the configured channels, then reacts 🎧 so people know the link was picked up.
+- **Dedupes.** A `youtu.be/…?si=…` link and a `youtube.com/watch?v=…` link are the same mix, and so are SoundCloud links with `?in=…`. When someone reposts a mix, it's recorded as "also shared by" on the existing item instead of a second copy.
+- **Looks up metadata** (title, artist, length, artwork) through yt-dlp, falling back to oEmbed. `min_duration_minutes` can skip single tracks.
+- **Web page** for each playlist with in-page players, search, and filters by source and by who shared the mix.
+- **RSS feed** (`/p/<slug>/feed.xml`) and **M3U** (`/p/<slug>.m3u`, which plays in VLC and mpv) for each playlist, plus a **JSON API** (`/api/...`).
+- **Backfill.** `mixtape backfill` imports a channel's history.
+- **Downloads (optional).** A worker claims queued mixes, saves them as tagged audio files with cover art, and reports back, so the page shows "✓ in library". A crashed worker's jobs are re-queued when their lease expires, and failures retry with backoff.
+
+## Set up
+
+### 1. Create the Slack app
+
+1. Go to <https://api.slack.com/apps>, then **Create New App** → **From a manifest**, pick your workspace and paste [`slack-app-manifest.yaml`](slack-app-manifest.yaml).
+2. **Basic Information** → **App-Level Tokens** → **Generate**, with the scope `connections:write`. This is your `SLACK_APP_TOKEN` (`xapp-…`).
+3. **Install App** → install it to the workspace. If your workspace needs admin approval, request it here. The **Bot User OAuth Token** is your `SLACK_BOT_TOKEN` (`xoxb-…`).
+4. Get each channel's ID: open the channel, click its name, and the ID (`C…`) is at the bottom.
+   - The bot joins public channels by itself.
+   - For a private channel, run `/invite @Mixtape` in it.
+
+Socket Mode uses an outbound connection, so Slack needs no public URL.
+
+### 2. Configure
+
+```sh
+cp config.example.yaml config.yaml   # set playlists → channels, web.base_url
+cp .env.example .env                 # tokens and passwords
+```
+
+Generate tokens for `MIXTAPE_WORKER_TOKEN` and `MIXTAPE_ACCESS_KEY` with `mixtape token` (or `openssl rand -base64 32`).
+
+The links come from a private group, so protect the web UI:
+- `MIXTAPE_WEB_USERNAME`/`MIXTAPE_WEB_PASSWORD` turn on basic auth.
+- `MIXTAPE_ACCESS_KEY` also lets in `?key=…` links.
+- Feed links on the page carry the key, so you can paste them into a feed reader.
+
+### 3. Run the server (VPS)
+
+Point a DNS record at the VPS, set `MIXTAPE_DOMAIN` in `.env`, then:
+
+```sh
+docker compose -f deploy/docker-compose.server.yml --env-file .env up -d --build
+docker compose -f deploy/docker-compose.server.yml exec mixtape mixtape backfill --since 2024-01-01   # optional
+```
+
+Caddy gets a TLS certificate automatically.
+
+### 4. Run the download worker (NAS), optional
+
+1. Set `download.enabled: true` in the server's `config.yaml` and restart the server. From then on, new items are queued. To queue everything collected before that, run `mixtape requeue`.
+2. On the NAS, copy the repo and a `.env` with these settings:
+   - `MIXTAPE_SERVER_URL`
+   - `MIXTAPE_WORKER_TOKEN`, the same value as on the server
+   - `MIXTAPE_MIXES_DIR`, the host path of your Mixes share
+   - `PUID`/`PGID`, the user that owns that share
+3. Start it:
+
+```sh
+docker compose -f deploy/docker-compose.worker.yml --env-file .env up -d --build
+```
+
+Files are named `Uploader - Title [id].m4a` and tagged with album = playlist name, genre = `DJ Mix` and comment = the source URL. They also get cover art and chapters where the source has them. The format, codec, filename template and a `{playlist}` subfolder are all set in `config.yaml` under `download`. To use a config file with the worker, mount it at `/config/config.yaml`.
+
+The worker is meant to run at home. YouTube often blocks downloads from datacenter IPs ("Sign in to confirm you're not a bot"), and running on the NAS means nothing has to be synced. If YouTube blocks the worker anyway, export cookies from a logged-in browser to `cookies.txt` and set `download.cookies_file`. The worker only makes outbound requests to the server, so it needs no open ports on the NAS.
+
+## Run without Docker
+
+You need Python 3.11 or newer. For the download worker you also need [ffmpeg](https://ffmpeg.org/) on your `PATH` (`brew install ffmpeg` on macOS).
+
+### 1. Set up a virtual environment (once)
+
+A virtual environment keeps Mixtape's dependencies separate from the rest of your system. From the repo folder:
+
+```sh
+python3 -m venv .venv                  # creates the environment in ./.venv
+.venv/bin/pip install -e '.[dev]'      # installs Mixtape and its dependencies into it
+```
+
+This also creates the `mixtape` command at `.venv/bin/mixtape`. There's no separate executable to build. Because the install is editable (`-e`), changes to the code take effect without reinstalling. After pulling changes that add dependencies, run the `pip install` line again.
+
+### 2. Run commands
+
+Activate the environment once per terminal session, then use `mixtape` directly:
+
+```sh
+source .venv/bin/activate              # your prompt now starts with (.venv)
+mixtape --help
+deactivate                             # when you're done
+```
+
+Or skip activating and call the command by its path: `.venv/bin/mixtape --help`.
+
+| Command | What it does |
+|---|---|
+| `mixtape server` | Slack listener + web app on :8080 (`--no-slack` for the web app only) |
+| `mixtape worker [--once]` | Download queued mixes |
+| `mixtape backfill --since 2024-06-01 [--channel C0123] [--react]` | Import links from channel history |
+| `mixtape refresh [--all]` | Fill in missing titles, lengths and artwork, and resolve share short links |
+| `mixtape requeue [--failed-only] [--playlist mixes]` | Queue items for download |
+| `mixtape token` | Print a random value for `MIXTAPE_WORKER_TOKEN` / `MIXTAPE_ACCESS_KEY` |
+| `pytest` | Run the tests |
+
+Commands read `./config.yaml` by default. Pass `-c path/to/config.yaml` to use another file.
+
+### Commands against a deployed server
+
+`backfill`, `refresh` and `requeue` change the database, so run them where the database lives, not on your laptop. Inside the Docker image `mixtape` is already on the path, with no venv:
+
+```sh
+# Docker Compose
+docker compose -f deploy/docker-compose.server.yml exec mixtape mixtape refresh
+
+# Railway: use `railway ssh`, which runs inside the container.
+# (`railway run` runs on your machine and would use a local database.)
+railway ssh --service mixtape -- mixtape refresh
+```
+
+## Notes
+
+- yt-dlp has to keep up with site changes, so rebuild the images now and then (`--build`) to get the newest one.
+- Bandcamp, NTS and other links without an embed player show as plain links. They still download.
+- Data is one SQLite file (`/data/mixtape.db` in the container). Back it up however you back up files.
