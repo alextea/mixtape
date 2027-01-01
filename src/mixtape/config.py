@@ -114,7 +114,10 @@ def load_config(path: str | os.PathLike | None = None, env: dict[str, str] | Non
     explicit = path is not None
     p = Path(path or env.get("MIXTAPE_CONFIG") or "config.yaml")
     data: dict[str, Any] = {}
-    if p.exists():
+    if env.get("MIXTAPE_CONFIG_YAML") and not explicit:
+        # The whole config in one variable, for hosts without file mounts (Railway, Fly, ...).
+        data = yaml.safe_load(env["MIXTAPE_CONFIG_YAML"]) or {}
+    elif p.exists():
         data = yaml.safe_load(p.read_text()) or {}
     elif explicit:
         raise FileNotFoundError(f"config file not found: {p}")
@@ -126,4 +129,12 @@ def load_config(path: str | os.PathLike | None = None, env: dict[str, str] | Non
             if section is not None:
                 data[section] = target
             target[key] = env[var]
+
+    # Platform conventions, used only when nothing more specific is set.
+    web = data.setdefault("web", {}) or {}
+    data["web"] = web
+    if env.get("PORT") and not env.get("MIXTAPE_PORT"):
+        web["port"] = env["PORT"]
+    if env.get("RAILWAY_PUBLIC_DOMAIN") and not env.get("MIXTAPE_BASE_URL") and "base_url" not in web:
+        web["base_url"] = f"https://{env['RAILWAY_PUBLIC_DOMAIN']}"
     return Config.model_validate(data)
