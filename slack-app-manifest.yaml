@@ -1,0 +1,28 @@
+# Create the Slack app from this manifest: https://api.slack.com/apps → Create New App → From a manifest.
+# Works in any workspace. Rename the bot if you like.
+display_information:
+  name: Mixtape
+  description: Collects DJ mix links posted in channels into a playlist.
+  background_color: "#1c1b19"
+features:
+  bot_user:
+    display_name: Mixtape
+    always_online: true
+oauth_config:
+  scopes:
+    bot:
+      - channels:history   # read messages in public channels the bot is in
+      - groups:history     # ...and private channels it's invited to
+      - channels:join      # join configured public channels automatically
+      - reactions:write    # react to messages whose links were collected
+      - users:read         # show who shared each mix
+settings:
+  event_subscriptions:
+    bot_events:
+      - message.channels
+      - message.groups
+  interactivity:
+    is_enabled: false
+  org_deploy_enabled: false
+  socket_mode_enabled: true
+  token_rotation_enabled: false
